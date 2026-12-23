@@ -80,3 +80,24 @@ function trackLogs() {
 `,
   )
 })
+
+test("skips a function called before its declaration through a re-export", (t) => {
+  const source = `import { run } from "./re-export.js"
+
+run()
+
+export function start() {
+  return true
+}
+`
+  const projectDir = createProject({
+    "sample.ts": source,
+    "re-export.ts": 'export { start as run } from "./sample.js"\n',
+  })
+  t.after(() => removeProject(projectDir))
+
+  const result = runCli(projectDir, ["--report", projectDir])
+
+  assert.match(result.stdout, /start\.\.\..*referenced before declaration/)
+  assert.equal(readProjectFile(projectDir, "sample.ts"), source)
+})

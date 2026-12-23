@@ -59,14 +59,16 @@ const hasEarlierRuntimeReference = (node: FunctionDeclaration): boolean => {
   if (!nameNode) return false
 
   const sourceFile = node.getSourceFile()
+  const filePath = sourceFile.getFilePath()
   const declarationStart = node.getStart()
+  const languageService = sourceFile.getProject().getLanguageService().compilerObject
 
-  return nameNode.findReferencesAsNodes().some((reference) => {
-    if (reference.getSourceFile() !== sourceFile) return false
-    if (reference.getStart() >= declarationStart) return false
-    if (isExportSpecifierReference(reference)) return false
-    if (isTypeOnlyReference(reference)) return false
-    return true
+  // Reference spans omit the formatted definition, which can recurse on inferred types.
+  const references = languageService.getReferencesAtPosition(filePath, nameNode.getStart()) ?? []
+  return references.some(({ fileName, textSpan: { start } }) => {
+    if (fileName !== filePath || start >= declarationStart) return false
+    const reference = sourceFile.getDescendantAtPos(start)
+    return reference && !isExportSpecifierReference(reference) && !isTypeOnlyReference(reference)
   })
 }
 
