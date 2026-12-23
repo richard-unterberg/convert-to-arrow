@@ -36,3 +36,28 @@ export const assertNever = (x: never): never => {
   )
   assertTypeScriptProject(projectDir)
 })
+
+test("converts an inferred return type with a method that queries a local generic method", (t) => {
+  const source = `export type Runner = ReturnType<typeof createRunner>
+export { createRunner as runner }
+
+export function createRunner() {
+  const task = { run<T>(callback: () => T): T { return callback() } }
+  return {
+    run<T>(callback: Parameters<typeof task.run<T>>[0]) {
+      return task.run(callback)
+    },
+  }
+}
+`
+  const projectDir = createProject({ "sample.ts": source })
+  t.after(() => removeProject(projectDir))
+
+  runCli(projectDir)
+
+  assert.equal(
+    readProjectFile(projectDir, "sample.ts"),
+    source.replace("export function createRunner() {", "export const createRunner = () => {"),
+  )
+  assertTypeScriptProject(projectDir)
+})
